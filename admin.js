@@ -49,6 +49,7 @@ function header(){
       <button class="${A.tab === "class" ? "on" : ""}" data-a="tab" data-k="class">班級進度</button>
       <button class="${A.tab === "import" ? "on" : ""}" data-a="tab" data-k="import">匯入名單</button>
     </div>
+    <button class="btn ghost" data-a="export">匯出 CSV</button>
     <button class="btn ghost" data-a="logout">登出</button>
   </header>`;
 }
@@ -61,6 +62,25 @@ function vLogin(msg){
     ${msg ? `<p class="err" style="margin:0">${esc(msg)}</p>` : ""}
     <button class="btn" data-a="login">使用 Google 帳號登入</button>
   </div></div>`;
+}
+
+/* 匯出全部學生（名單 + 練習紀錄）成 CSV，Excel 可直接開啟 */
+function exportCSV(){
+  const bySid = Object.fromEntries((A.students || []).map(x => [x.sid, x]));
+  const head = ["學號","班級","座號","姓名","有登入使用","累計作答次數","做過的不同題數","答錯次數","準備度(%)","已攻克觀念數","待攻克觀念數","魔王關擊敗題數","最後使用時間"];
+  const rows = [...(A.roster || [])].sort((x, y) => (x.cls + x.seat).localeCompare(y.cls + y.seat)).map(m => {
+    const s = bySid[m.sid];
+    if (!s) return [m.sid, m.cls, m.seat, m.name, "否", 0, 0, 0, "", "", "", 0, ""];
+    const qs = Object.values(s.qs || {});
+    const t = s.lastActive && s.lastActive.toDate ? s.lastActive.toDate() : null;
+    return [m.sid, m.cls, m.seat, m.name, "是", s.answered || 0, qs.length, qs.reduce((n, q) => n + (q.w || 0), 0),
+      s.readiness || 0, s.mastered || 0, (s.todo || []).length, Object.keys(s.boss || {}).length,
+      t ? `${t.getFullYear()}/${t.getMonth() + 1}/${t.getDate()} ${t.toTimeString().slice(0, 5)}` : ""];
+  });
+  const csv = "\uFEFF" + [head, ...rows].map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\r\n");
+  const url = URL.createObjectURL(new Blob([csv], {type: "text/csv;charset=utf-8"}));
+  const link = document.createElement("a"); link.href = url; link.download = `段考複習系統_${A.env === "prod" ? "正式站" : "試用站"}_使用紀錄.csv`;
+  document.body.appendChild(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
 const fmtTime = t => {
@@ -210,6 +230,7 @@ root.addEventListener("click", async e => {
   if (a === "reload") loadData();
   if (a === "open") set({open: A.open === k ? null : k});
   if (a === "doimport") doImport();
+  if (a === "export") exportCSV();
 });
 root.addEventListener("change", async e => {
   const t = e.target;
