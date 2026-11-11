@@ -27,6 +27,10 @@ function levelOf(s, t){
 const levelCounts = s => { const n = [0, 0, 0, 0, 0]; CORE2.forEach(t => n[levelOf(s, t)]++); return n; };
 const levelBar = n => { const tot = n.reduce((a, b) => a + b, 0) || 1;
   return `<div class="lvbar" title="${[4, 3, 2, 1, 0].map(k => LV[k].name + " " + n[k]).join("、")}">${[4, 3, 2, 1, 0].map(k => n[k] ? `<i class="${LV[k].c}" style="width:${n[k] / tot * 100}%"></i>` : "").join("")}</div>`; };
+/* 依段考範圍分開計算作答量（題號開頭 S/C/T 與大考題 D- 屬第二次段考，其餘屬第一次） */
+const idRange = id => (id.startsWith("D-") || "SCT".includes(id[0])) ? "2" : "1";
+const qsIn = (s, r) => Object.entries(s.qs || {}).filter(([id]) => idRange(id) === r).map(([, q]) => q);
+const ansIn = (s, r) => qsIn(s, r).reduce((n, q) => n + (q.a || 0), 0);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
 
 let auth = null, db = null;
@@ -91,13 +95,13 @@ function vLogin(msg){
 /* 匯出全部學生（名單 + 練習紀錄）成 CSV，Excel 可直接開啟 */
 function exportCSV(){
   const bySid = Object.fromEntries((A.students || []).map(x => [x.sid, x]));
-  const head = ["學號","班級","座號","姓名","有登入使用","累計作答次數","做過的不同題數","答錯次數","第一次段考準備度(%)","第一次已攻克觀念數","第一次待攻克觀念數","魔王關擊敗題數","第二次段考準備度(%)","第二次已攻克觀念數","第二次待攻克觀念數","檢查錯誤練習題數","最後使用時間"];
+  const head = ["學號","班級","座號","姓名","有登入使用","第一次段考作答次數","第一次段考做過的不同題數","第一次段考答錯次數","第二次段考作答次數","第二次段考做過的不同題數","第二次段考答錯次數","第一次段考準備度(%)","第一次已攻克觀念數","第一次待攻克觀念數","魔王關擊敗題數","第二次段考準備度(%)","第二次已攻克觀念數","第二次待攻克觀念數","檢查錯誤練習題數","最後使用時間"];
   const rows = [...(A.roster || [])].sort((x, y) => (x.cls + x.seat).localeCompare(y.cls + y.seat)).map(m => {
     const s = bySid[m.sid];
-    if (!s) return [m.sid, m.cls, m.seat, m.name, "否", 0, 0, 0, "", "", "", 0, "", "", "", 0, ""];
-    const qs = Object.values(s.qs || {});
+    if (!s) return [m.sid, m.cls, m.seat, m.name, "否", 0, 0, 0, 0, 0, 0, "", "", "", 0, "", "", "", 0, ""];
+    const q1 = qsIn(s, "1"), q2 = qsIn(s, "2");
     const t = s.lastActive && s.lastActive.toDate ? s.lastActive.toDate() : null;
-    return [m.sid, m.cls, m.seat, m.name, "是", s.answered || 0, qs.length, qs.reduce((n, q) => n + (q.w || 0), 0),
+    return [m.sid, m.cls, m.seat, m.name, "是", ansIn(s, "1"), q1.length, q1.reduce((n, q) => n + (q.w || 0), 0), ansIn(s, "2"), q2.length, q2.reduce((n, q) => n + (q.w || 0), 0),
       s.readiness || 0, s.mastered || 0, (s.todo || []).filter(t => rangeOf(t) === "1").length, Object.keys(s.boss || {}).length,
       s.readiness2 || 0, s.mastered2 || 0, (s.todo2 || []).length, Object.keys(s.x || {}).length,
       t ? `${t.getFullYear()}/${t.getMonth() + 1}/${t.getDate()} ${t.toTimeString().slice(0, 5)}` : ""];
@@ -171,7 +175,7 @@ function vClass(){
       : `<tr><td class="num">${esc(m.seat)}</td><td>${esc(m.name)}</td><td class="num muted">${esc(m.sid)}</td><td colspan="${R2 ? 5 : 4}" class="none">尚未使用</td></tr>`;
     const lvList = R2 && s ? [4, 3, 2, 1].map(k => { const ts = CORE2.filter(t => levelOf(s, t) === k); return ts.length ? `<div class="lvline"><span class="pill ${LV[k].c}">${LV[k].name} ${ts.length}</span>${ts.map(t => `<span class="small">${t} ${esc(CONCEPTS[t])}</span>`).join("、")}</div>` : ""; }).join("") : "";
     const detail = open && s ? `<tr class="detail"><td colspan="${R2 ? 8 : 7}">${lvList}<b>待攻克的觀念：</b>${TD(s).length ? TD(s).map(t => `<span class="pill bad">${t} ${esc(CONCEPTS[t] || "")}</span>`).join("") : "<span class='muted'>沒有</span>"}
-      <br><span class="small muted">累計作答 ${s.answered || 0} 題｜${A.range === "2" ? `檢查錯誤練過 ${Object.keys(s.x || {}).length} 題` : `魔王關擊敗 ${Object.keys(s.boss || {}).length} / ${(window.BOSS || []).length} 題`}</span></td></tr>` : "";
+      <br><span class="small muted">${A.range === "2" ? "第二次段考" : "第一次段考"}累計作答 ${ansIn(s, A.range)} 題｜${A.range === "2" ? `檢查錯誤練過 ${Object.keys(s.x || {}).length} 題` : `魔王關擊敗 ${Object.keys(s.boss || {}).length} / ${(window.BOSS || []).length} 題`}</span></td></tr>` : "";
     return main + detail;
   }).join("");
 
@@ -188,7 +192,7 @@ function vClass(){
     <div class="tile"><b>${members.length}</b><span>班級人數</span></div>
     <div class="tile"><b>${active.length}</b><span>已開始使用</span></div>
     ${R2 ? `<div class="tile"><b>${avgHi}</b><span>平均熟練以上的觀念數（共 ${CORE2.length} 個）</span></div>` : `<div class="tile"><b>${avg}%</b><span>平均第一次段考準備度（使用者）</span></div>`}
-    <div class="tile"><b>${active.reduce((s, x) => s + (x.answered || 0), 0)}</b><span>全班累計作答題數</span></div>
+    <div class="tile"><b>${active.reduce((n, x) => n + ansIn(x, A.range), 0)}</b><span>全班${A.range === "2" ? "第二次" : "第一次"}段考累計作答題數</span></div>
   </div>
   <div class="card"><h2>學生進度</h2><p class="small muted" style="margin:0">${R2 ? `點一下學生可以看他每個觀念的等級。等級條顏色：${[4, 3, 2, 1, 0].map(k => `<span class="pill ${LV[k].c}">${LV[k].name}</span>`).join("")}` : "點一下學生可以看他的待攻克觀念。"}</p>
     <div class="scroll"><table><thead><tr><th>座號</th><th>姓名</th><th>學號</th>${R2 ? `<th>觀念等級</th><th>熟練以上</th><th>會做</th>` : `<th style="min-width:160px">準備度</th><th>已攻克</th>`}<th>待攻克</th><th>最後使用</th></tr></thead><tbody>${rows}</tbody></table></div>
