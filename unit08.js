@@ -1,4 +1,3 @@
-/* 第三次段考 單元08 多項式的除法原理（P01–P10）。直式工具 SYNDIV、POLYTEX、SYNANS 也在這裡，單元10 會用到。 */
 /* 第三次段考 單元 08 多項式的除法原理：P01–P05 */
 (function () {
 const R_ = String.raw;
@@ -467,6 +466,15 @@ window.ADD_P1 = [
       const T = window.SYNANS(cs, A, 1, k, miss), n = cs.length - 1;
       div = k === 1 ? poly([1, -A.n]) : poly([k, -A.n * k / A.d]);
       const Qtex = poly(T.quot), rem = T.rows[0].res[n];
+      if (k !== 1) {   // 引導式：① 找 x ② 直式 ③ 寫成除以 x−h ④ 改寫成除以 kx−b ⑤ 商式、餘式怎麼變
+        const H = V.fTex(V.F(Math.abs(A.n), A.d)), sg = A.n < 0 ? "+" : "-", Q1 = T.rows[0].res.slice(0, n), ans = Object.assign({}, T.ans, {h: V.fAns(A), er: V.fAns(rem), qr: V.fAns(rem), c1: "1", c2: "0"});
+        Q1.forEach((x, i) => { ans["e" + i] = V.fAns(x); });
+        return {stem: R_`用綜合除法求 \(f(x)=${poly(cs)}\) 除以 \(${div}\) 的商式與餘式。請依 ①～⑤ 的步驟把空格填完。`,
+          syn: {cs, a: A, miss, layers: 1, k, guide: true, dv: div}, ans,
+          exp: R_`① \(${div}=0\Rightarrow x=${V.fTex(A)}\)。<br>② 用 \(${V.fTex(A)}\) 做綜合除法：` + synDiv(cs, A) +
+            R_`③ \(f(x)=\left(x${sg}${H}\right)\left(${poly(Q1)}\right)${V.term(rem, "", false) || "+0"}\)<br>④ 把商式提出 \(${k}\)，和 \(x${sg}${H}\) 相乘得 \(${div}\)：<br>\(f(x)=(${div})\left(${Qtex}\right)${V.term(rem, "", false) || "+0"}\)<br>` +
+            R_`⑤ 所以除以 \(${div}\) 的商式是除以 \(x${sg}${H}\) 的 \(\dfrac{1}{${k}}\) 倍，餘式不變。也可以用餘式定理看：兩種除法的餘式都等於 \(f\left(${V.fTex(A)}\right)=${V.fTex(rem)}\)。<br>答：商式 \(${Qtex}\)，餘式 \(${V.fTex(rem)}\)。`};
+      }
       return {stem: R_`用綜合除法求 \(${poly(cs)}\) 除以 \(${div}\) 的商式與餘式。請把下面的直式填完${miss.length ? "（缺項要自己補上）" : ""}${k !== 1 ? R_`，最後一列填「除以 \(${k}\)」之後的商式係數` : ""}。`,
         syn: {cs, a: A, miss, layers: 1, k}, ans: T.ans,
         exp: (miss.length ? R_`缺項補 0：` : "") + (k === 1 ? "" : R_`\(${div}=${k}\left(x${A.n < 0 ? "+" : "-"}${V.fTex(V.F(Math.abs(A.n), A.d))}\right)\)，先用 \(${V.fTex(A)}\) 做綜合除法：`) + synDiv(cs, A) +
