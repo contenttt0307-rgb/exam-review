@@ -386,6 +386,21 @@ h1,h2{font-family:var(--f-serif);font-weight:600;letter-spacing:.04em}
 html.test-site #scroller{border-top:3px solid var(--accent)}
 .proto.test{background:var(--accent);color:#fff}
 .chip.rtchip{background:var(--ink);color:var(--bg)}
+.sp-btn{margin-left:2px;font-size:12px;color:var(--ink);border:1px solid var(--ink);border-radius:var(--r);padding:2px 8px;white-space:nowrap}
+#sp{position:fixed;inset:0;z-index:60;background:var(--bg);display:none;flex-direction:column;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));gap:8px}
+#sp.on{display:flex;animation:spin .22s ease-out}
+@keyframes spin{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){#sp.on{animation:none}}
+html.sp-open,html.sp-open body{overflow:hidden}
+.sp-hd{display:flex;align-items:center;gap:8px}
+.sp-q{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--muted);min-height:36px}.sp-q i{font-style:normal;transition:transform .2s}#sp.noq .sp-q i{transform:rotate(-90deg)}
+.sp-x{font-size:14px;border:1px solid var(--ink);padding:6px 12px;border-radius:var(--r);min-height:36px}
+.sp-stem{font-size:15px;line-height:1.6;max-height:26vh;overflow:auto;border-bottom:1px solid var(--line);padding-bottom:8px}#sp.noq .sp-stem{display:none}
+.sp-paper{flex:1;min-height:0;position:relative;border:1px solid var(--line);background-color:var(--surface);background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:20px 20px;background-position:-1px -1px;border-radius:var(--r)}
+.sp-paper canvas{position:absolute;inset:0;touch-action:none;cursor:crosshair}
+.sp-tools{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.sp-tools button{min-height:44px;border:1px solid var(--line);background:var(--surface);border-radius:var(--r);font-size:15px}
+.sp-tools button.on{border:2px solid var(--ink);background:#fff;font-weight:700}
 .rp-btn{margin-left:2px;font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:var(--r);padding:2px 8px;white-space:nowrap}
 textarea#rptext{width:100%;border:1px solid var(--ink);border-radius:var(--r);background:var(--surface);color:var(--ink);font:inherit;font-size:16px;padding:10px 12px;resize:vertical}
 /* ---------- 學習路線 ---------- */
@@ -413,6 +428,7 @@ textarea#rptext{width:100%;border:1px solid var(--ink);border-radius:var(--r);ba
 .rt-st.fut+.rt-st:before,.rt-st.part+.rt-st:before,.rt-st.cur+.rt-st:before{background:var(--line)}
 .rt-st.done:before{background:var(--c)}
 .rt-st.done.first:before{top:24px}
+.rt-st.done+.rt-st.done:before{background:var(--c)}   /* 連續通過的站：線整段接起來 */
 .rt-dotc{position:relative;z-index:1;width:26px;height:26px;border-radius:50%;background:var(--bg);border:4px solid var(--c);flex:none}
 .rt-st.done .rt-dotc{background:var(--c)}
 .rt-st.fut .rt-dotc{border-color:var(--line)}
@@ -624,33 +640,33 @@ window.MathJax = {
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script src="firebase-config.js?v=20261210a"></script>
-<script src="concepts.js?v=20261210a"></script>
-<script src="concepts2.js?v=20261210a"></script>
-<script src="fig.js?v=20261210a"></script>
-<script src="cards.js?v=20261210a"></script>
-<script src="cards2.js?v=20261210a"></script>
-<script src="boss.js?v=20261210a"></script>
-<script src="unit01.js?v=20261210a"></script>
-<script src="unit02.js?v=20261210a"></script>
-<script src="unit03.js?v=20261210a"></script>
-<script src="unit04.js?v=20261210a"></script>
-<script src="vary.js?v=20261210a"></script>
-<script src="unit05.js?v=20261210a"></script>
-<script src="unit06.js?v=20261210a"></script>
-<script src="unit07.js?v=20261210a"></script>
-<script src="catch05.js?v=20261210a"></script>
-<script src="catch06.js?v=20261210a"></script>
-<script src="catch07.js?v=20261210a"></script>
-<script src="exam_ceec.js?v=20261210a"></script>
-<script src="concepts3.js?v=20261210a"></script>
-<script src="unit08.js?v=20261210a"></script>
-<script src="unit09.js?v=20261210a"></script>
-<script src="unit10.js?v=20261210a"></script>
-<script src="unit11.js?v=20261210a"></script>
-<script src="streak.js?v=20261210a"></script>
-<script src="route.js?v=20261210a"></script>
-<script src="app.js?v=20261210a"></script>
+<script src="firebase-config.js?v=20261231b"></script>
+<script src="concepts.js?v=20261231b"></script>
+<script src="concepts2.js?v=20261231b"></script>
+<script src="fig.js?v=20261231b"></script>
+<script src="cards.js?v=20261231b"></script>
+<script src="cards2.js?v=20261231b"></script>
+<script src="boss.js?v=20261231b"></script>
+<script src="unit01.js?v=20261231b"></script>
+<script src="unit02.js?v=20261231b"></script>
+<script src="unit03.js?v=20261231b"></script>
+<script src="unit04.js?v=20261231b"></script>
+<script src="vary.js?v=20261231b"></script>
+<script src="unit05.js?v=20261231b"></script>
+<script src="unit06.js?v=20261231b"></script>
+<script src="unit07.js?v=20261231b"></script>
+<script src="catch05.js?v=20261231b"></script>
+<script src="catch06.js?v=20261231b"></script>
+<script src="catch07.js?v=20261231b"></script>
+<script src="exam_ceec.js?v=20261231b"></script>
+<script src="concepts3.js?v=20261231b"></script>
+<script src="unit08.js?v=20261231b"></script>
+<script src="unit09.js?v=20261231b"></script>
+<script src="unit10.js?v=20261231b"></script>
+<script src="unit11.js?v=20261231b"></script>
+<script src="streak.js?v=20261231b"></script>
+<script src="route.js?v=20261231b"></script>
+<script src="app.js?v=20261231b"></script>
 <script src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js" async></script>
 </body>
 </html>

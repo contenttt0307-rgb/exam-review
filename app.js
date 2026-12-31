@@ -207,7 +207,7 @@ function record(q, right){
 }
 function recordWhy(q, k){
   const st = P.qs[q.id] || {a: 0, w: 0, r: [0, 0, 0, 0]};
-  const r = [...(st.r || [0, 0, 0, 0])]; r[k] = (r[k] || 0) + 1;
+  const r = [0, 0, 0, 0, 0].map((z, i) => (st.r || [])[i] || 0); r[k] += 1;   // 0–2 題目的錯因、3 不知道、4 計算錯誤
   P.qs[q.id] = {...st, r}; save();
 }
 
@@ -503,11 +503,12 @@ function vQuiz(){
   if (S.done) {
     const peers = typeof q.stuck === "number" ? `<div class="peers"><span class="dots"><i></i><i></i><i></i></span>全班有 <b class="num">${q.stuck}%</b> 的人也在這題卡過</div>` : `<p class="small">卡住很正常，弄懂它就是一個新攻克的觀念。</p>`;
     const why = right ? "" : `<div class="why"><span class="small">你覺得錯在哪？</span>
-      ${[...q.reasons, "我不知道錯在哪"].map((r, k) => { let c = k === 3 ? "idk" : ""; if (S.why !== null) { if (k === q.key) c += " key"; else if (k === S.why) c += " pick"; } return `<button class="${c}" data-a="why" data-k="${k}" ${S.why !== null ? "disabled" : ""}>${r}</button>`; }).join("")}</div>`;
+      ${[...q.reasons.map((r, k) => [k, r]), [4, "計算錯誤（觀念懂，只是算錯）"], [3, "我不知道錯在哪"]].map(([k, r]) => { let c = k === 3 ? "idk" : ""; if (S.why !== null) { if (k === q.key) c += " key"; else if (k === S.why) c += " pick"; } return `<button class="${c}" data-a="why" data-k="${k}" ${S.why !== null ? "disabled" : ""}>${r}</button>`; }).join("")}</div>`;
     const showExp = right || S.why !== null;
     const card = (window.CARDS || {})[q.tag] || (window.CARDS2 || {})[q.tag];
     const whyMsg = (right || S.why === null) ? "" : S.why === 3
       ? `<p class="small">沒關係，先想想這題最常卡在：「${q.reasons[q.key]}」。</p>${card ? `<div class="cardx"><b>觀念小卡｜${CONCEPTS[q.tag]}</b><p>${card.pt}</p><p class="cex"><b>例</b>${card.ex}</p></div>` : ""}`
+      : S.why === 4 ? `<p class="small">對照下面的詳解，找出是哪一步算錯，再把那一步自己算一次。這題另一個常見的卡點是：「${q.reasons[q.key]}」。</p>`
       : `<p class="small">${S.why === q.key ? "對，關鍵就在這裡。" : "最常見的卡點其實是：「" + q.reasons[q.key] + "」。"}</p>`;
     const c = cs(q.tag);
     const okMsg = q.boss ? "你擊敗了這一題魔王！" : q.kind === "ceec" ? "學測等級的題目也拿下了！大考題不計入觀念攻克。" : S.newly.includes(q.tag) ? `攻克了「${CONCEPTS[q.tag]}」！` : c.m && rangeOf(q.tag) !== "2" ? "這個觀念已經攻克，保持住！"
@@ -524,7 +525,7 @@ function vQuiz(){
   return `
   <div class="top"><button aria-label="離開" data-a="home" style="font-size:22px;line-height:1">×</button>
     <div class="bar"><i style="width:${(S.i + (S.done ? 1 : 0)) / n * 100}%"></i></div>
-    <span class="num small muted">${S.i + 1}/${n}</span>${q.boss ? "" : `<button class="rp-btn" data-a="report" data-k="${q.id}" aria-label="回報這一題的問題">回報</button>`}</div>
+    <span class="num small muted">${S.i + 1}/${n}</span><button class="sp-btn" data-a="scratch" aria-label="打開計算紙">計算紙</button>${q.boss ? "" : `<button class="rp-btn" data-a="report" data-k="${q.id}" aria-label="回報這一題的問題">回報</button>`}</div>
   <div class="stack" style="gap:8px"><div style="display:flex;gap:6px;flex-wrap:wrap">${S.mode === "sec" ? `<span class="chip rtchip">${S.arg.split("|")[0]} 第 ${+S.arg.split("|")[1] + 1} 節</span>` : ""}${q.boss ? '<span class="chip bosschip">魔王關</span>' : `${q.kind === "ceec" ? '<span class="chip cat c3">大考題</span>' : ""}${q.cat && q.kind !== "ceec" ? `<span class="chip cat c${CATS.indexOf(q.cat)}">${q.cat}</span>` : ""}<span class="chip">單元${q.unit}</span><span class="chip">${tagLabel(q.tag)}</span>`}${q.supp ? '<span class="chip supp">補充</span>' : ""}${q.type === "multi" && !/多選/.test(q.stem) ? '<span class="chip supp">多選</span>' : ""}</div>
   <div class="stem">${q.stem}</div>${q.fig && window.figSVG ? figSVG(q.fig) : ""}</div>
   ${body}
@@ -823,7 +824,7 @@ ${`<button class="xbtn wbbtn" data-a="wrong"><span class="bic">錯</span><div cl
 /* 錯題本：依單元、觀念列出答錯還沒「答對 2 次」的題目 */
 function vWrong(){
   const r = RG(), ids = wbIds(r), units = RANGES[r].units;
-  const reasonTop = id => { const q = BY_ID[id], st = P.qs[id]; if (!st || !st.r || !q.reasons) return ""; const m = Math.max(...st.r); if (!m) return ""; const k = st.r.indexOf(m); return k === 3 ? "不知道錯在哪" : q.reasons[k]; };
+  const reasonTop = id => { const q = BY_ID[id], st = P.qs[id]; if (!st || !st.r || !q.reasons) return ""; const rr = [...st.r].map(x => x || 0), m = Math.max(...rr); if (!m) return ""; const k = rr.indexOf(m); return k === 3 ? "不知道錯在哪" : k === 4 ? "計算錯誤" : q.reasons[k]; };
   const item = id => { const e = P.wb[id], q0 = BY_ID[id], q = instQ(q0, e.s) || q0, why = reasonTop(id);
     return `<details class="wbitem"><summary><span class="grow" style="min-width:0"><b class="small">${id}</b>${q0.kind === "ceec" ? '<span class="chip cat c3">大考題</span>' : q0.cat ? `<span class="chip cat c${CATS.indexOf(q0.cat)}">${q0.cat}</span>` : ""}${q0.gen ? '<span class="chip">數字變形</span>' : ""}</span><span class="small muted num">錯 ${e.n} 次${e.ok ? "・已答對 1 次" : ""}</span></summary>
       <div class="stem small-stem">${q.stem}</div>${q.fig && window.figSVG ? figSVG(q.fig) : ""}

@@ -27,9 +27,9 @@ function rtNext(){
 function secPick(arg){
   const [t, k] = String(arg || "").split("|"), pool = rtPool(t, +k);
   const a = shuffle(pool.filter(need)), b = shuffle(pool.filter(q => !need(q)));
-  /* 綜合除法填表題：這一節有的話一定出 1 題，放在最前面 */
-  const sy = shuffle(pool.filter(q => q.type === "syn")), rest = [...a, ...b].filter(q => q.type !== "syn");
-  return [...sy.slice(0, 1), ...rest].slice(0, RT_N);
+  /* 綜合除法填表題：這一節有的話一定至少出 1 題，放在最前面；其餘照常抽（也可能再抽到填表題） */
+  const sy = shuffle(pool.filter(q => q.type === "syn")).slice(0, 1), rest = [...a, ...b].filter(q => !sy.includes(q));
+  return [...sy, ...rest].slice(0, RT_N);
 }
 function rtStart(t, k){
   S.t0 = Date.now();
@@ -190,14 +190,16 @@ function vReportSheet(){
     <span class="grab"></span>
     <b>${r.qid ? `回報這一題：${rtEsc(r.qid)}` : "問題回報"}</b>
     <p class="small muted" style="margin:0">${r.qid ? "題目、答案或解析有錯，或看不懂哪裡，都可以寫。" : "系統的任何問題都可以寫。"}只有你和老師看得到。</p>
-    <textarea id="rptext" maxlength="1000" rows="5" placeholder="例如：第 2 個選項好像也對，因為……"></textarea>
+    <textarea id="rptext" maxlength="1000" rows="5" placeholder="例如：第 2 個選項好像也對，因為……">${rtEsc(S.rpText || "")}</textarea>
     ${ME && ME.guest ? `<p class="note" style="margin:0">免登入試用無法送出回報，請用學校帳號登入。</p>` : ""}
     <button class="btn" data-a="repsend" ${ME && !ME.guest ? "" : "disabled"}>送出</button>
     <button class="btn ghost" data-a="close">取消</button>
   </div></div>`;
 }
+/* 打字中畫面可能重畫（例如讀完回報、同步進度），先把文字存起來，重畫後放回去 */
+document.addEventListener("input", e => { if (e.target && e.target.id === "rptext") S.rpText = e.target.value; });
 async function rpSend(){
-  const el = document.getElementById("rptext"), text = (el && el.value || "").trim().slice(0, 1000);
+  const el = document.getElementById("rptext"), text = ((el && el.value) || S.rpText || "").trim().slice(0, 1000);
   if (!text) { toast("請先寫下問題"); return; }
   if (!ME || ME.guest || !db) { toast("要登入才能回報"); return; }
   const r = S.rp || {};
@@ -206,8 +208,8 @@ async function rpSend(){
   try {
     const ref = await db.collection(`envs/${ENV}/reports`).add(doc);
     S.reps = [{id: ref.id, ...doc, t: Date.now()}, ...(S.reps || [])];
-    set({sheet: null}); toast("已送出，謝謝你！老師回覆後會出現在「我的」");
-  } catch (e) { console.error(e); toast("送出失敗，請稍後再試"); }
+    S.rpText = ""; set({sheet: null}); toast("已送出，謝謝你！老師回覆後會出現在「我的」");
+  } catch (e) { console.error(e); toast(`送出失敗（${e && e.code || "未知錯誤"}），請截圖給老師`); }
 }
 
 /* ---------- 詳解裡的選項編號：(1)(2)… 換成畫面上的 A、B… ---------- */
@@ -228,6 +230,7 @@ function routeClick(a, k){
     case "repsend": rpSend(); return true;
     case "mscl": S.msCele = null; S.msFz = false; render(); return true;
     case "noop": return true;
+    case "scratch": spOpen(); return true;
     case "sycell": set({sel: [+k]}); return true;
     case "sykey": synKey(k); return true;
     case "sych": synChoose(k); return true;
@@ -434,3 +437,45 @@ function synKey(k){
   if (!["→", "←"].includes(k)) c[key] = t;
   set({typed: JSON.stringify(c), sel: [i]});
 }
+
+/* ---------- 計算紙：全螢幕方格紙，手指或觸控筆寫草稿 ----------
+   放在 #app 外面，畫面重畫不會清掉。每一題一張（key＝第幾題＋題號），只存在這次練習的記憶體裡，不上傳。 */
+const SP = {list: null, pages: {}, tool: "pen", el: null, cv: null, cur: null};
+function spKey(){ const q = S.list[S.i]; return `${S.i}|${q ? q.id : ""}`; }
+function spPage(){ if (SP.list !== S.list) { SP.list = S.list; SP.pages = {}; } return SP.pages[spKey()] || (SP.pages[spKey()] = []); }
+function spBuild(){
+  const d = document.createElement("div"); d.id = "sp"; d.setAttribute("role", "dialog"); d.setAttribute("aria-label", "計算紙");
+  d.innerHTML = `<div class="sp-hd"><button class="sp-q" data-s="q" aria-expanded="true"><span>題目</span><i>▾</i></button><span class="grow"></span><button data-s="done" class="sp-x">收起計算紙</button></div>
+    <div class="sp-stem"></div><div class="sp-paper"><canvas></canvas></div>
+    <div class="sp-tools"><button data-s="pen" class="on">筆</button><button data-s="eraser">橡皮擦</button><button data-s="undo">復原</button><button data-s="clear">清空</button></div>`;
+  document.body.appendChild(d); SP.el = d; SP.cv = d.querySelector("canvas");
+  d.addEventListener("click", e => { const b = e.target.closest("[data-s]"); if (!b) return; const s = b.dataset.s;
+    if (s === "done") spClose();
+    else if (s === "q") { d.classList.toggle("noq"); b.setAttribute("aria-expanded", !d.classList.contains("noq")); spFit(); }
+    else if (s === "pen" || s === "eraser") { SP.tool = s; d.querySelectorAll(".sp-tools [data-s=pen],.sp-tools [data-s=eraser]").forEach(x => x.classList.toggle("on", x.dataset.s === s)); }
+    else if (s === "undo") { spPage().pop(); spDraw(); }
+    else if (s === "clear") { const p = spPage(); if (p.length) { p.length = 0; spDraw(); } } });
+  const cv = SP.cv, pt = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.width]; };
+  cv.addEventListener("pointerdown", e => { e.preventDefault(); cv.setPointerCapture(e.pointerId); SP.cur = {e: SP.tool === "eraser", p: [pt(e)]}; spPage().push(SP.cur); spDraw(); });
+  cv.addEventListener("pointermove", e => { if (!SP.cur) return; const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e]; evs.forEach(x => SP.cur.p.push(pt(x))); spDraw(); });
+  const end = () => { SP.cur = null; }; cv.addEventListener("pointerup", end); cv.addEventListener("pointercancel", end);
+  addEventListener("resize", () => { if (d.classList.contains("on")) spFit(); });
+}
+function spFit(){ const cv = SP.cv, box = cv.parentElement, r = devicePixelRatio || 1; cv.width = box.clientWidth * r; cv.height = box.clientHeight * r; cv.style.width = box.clientWidth + "px"; cv.style.height = box.clientHeight + "px"; spDraw(); }
+function spDraw(){
+  const cv = SP.cv, c = cv.getContext("2d"), W = cv.width; c.clearRect(0, 0, W, cv.height); c.lineCap = c.lineJoin = "round";
+  const ink = getComputedStyle(document.documentElement).getPropertyValue("--ink").trim() || "#3b3a37";
+  for (const s of spPage()) { const p = s.p.map(([x, y]) => [x * W, y * W]); if (!p.length) continue;
+    c.globalCompositeOperation = s.e ? "destination-out" : "source-over"; c.strokeStyle = ink; c.lineWidth = (s.e ? 22 : 2.4) * (devicePixelRatio || 1);
+    c.beginPath(); c.moveTo(p[0][0], p[0][1]);
+    if (p.length < 3) c.lineTo(p[p.length - 1][0] + .01, p[p.length - 1][1]);
+    else { for (let i = 1; i < p.length - 1; i++) c.quadraticCurveTo(p[i][0], p[i][1], (p[i][0] + p[i + 1][0]) / 2, (p[i][1] + p[i + 1][1]) / 2); c.lineTo(p[p.length - 1][0], p[p.length - 1][1]); }
+    c.stroke(); }
+  c.globalCompositeOperation = "source-over";
+}
+function spOpen(){
+  if (!SP.el) spBuild();
+  const st = document.querySelector("#app .stem"); SP.el.querySelector(".sp-stem").innerHTML = st ? st.innerHTML : "";
+  SP.el.classList.add("on"); document.documentElement.classList.add("sp-open"); requestAnimationFrame(spFit);
+}
+function spClose(){ if (SP.el) SP.el.classList.remove("on"); document.documentElement.classList.remove("sp-open"); }

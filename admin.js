@@ -161,18 +161,18 @@ function vClass(){
     for (const s of active) {
       const qs = s.qs || {}; lv[levelOf(s, t)]++;
       for (const id of TAG_QS[t] || []) { const st = qs[id]; if (!st) continue; tried++; if (st.l === 1) ok++;
-        (st.r || []).forEach((n, k) => { if (n && k < 3) rs[id + "|" + k] = (rs[id + "|" + k] || 0) + n; if (n && k === 3) rs["idk"] = (rs["idk"] || 0) + n; }); }
+        (st.r || []).forEach((n, k) => { if (n && k < 3) rs[id + "|" + k] = (rs[id + "|" + k] || 0) + n; if (n && k === 3) rs["idk"] = (rs["idk"] || 0) + n; if (n && k === 4) rs["calc"] = (rs["calc"] || 0) + n; }); }
     }
     const topKey = Object.entries(rs).sort((a, b) => b[1] - a[1])[0];
     let why = "";
-    if (topKey) { if (topKey[0] === "idk") why = "不知道錯在哪"; else { const [id, k] = topKey[0].split("|"); const q = BY_ID[id]; why = q && q.reasons ? q.reasons[+k] : ""; } }
+    if (topKey) { if (topKey[0] === "idk") why = "不知道錯在哪"; else if (topKey[0] === "calc") why = "計算錯誤"; else { const [id, k] = topKey[0].split("|"); const q = BY_ID[id]; why = q && q.reasons ? q.reasons[+k] : ""; } }
     return {t, tried, rate: tried ? Math.round(ok / tried * 100) : null, lv, why, whyN: topKey ? topKey[1] : 0};
   });
   const weakShown = weak2.filter(r => r.tried >= 3).sort((a, b) => a.rate - b.rate);
   // 最常答錯的題目：至少 3 人次作答
   const qAgg = {};
   for (const s of active) for (const [id, st] of Object.entries(s.qs || {})) {
-    const g = qAgg[id] || (qAgg[id] = {a: 0, w: 0, r: [0, 0, 0, 0]});
+    const g = qAgg[id] || (qAgg[id] = {a: 0, w: 0, r: [0, 0, 0, 0, 0]});
     g.a += st.a || 0; g.w += st.w || 0; (st.r || []).forEach((n, i) => g.r[i] += n || 0);
   }
   const hardQs = Object.entries(qAgg).filter(([id, g]) => g.a >= 3 && BY_ID[id] && rangeOf(BY_ID[id].tag) === A.range)
@@ -224,7 +224,7 @@ function vClass(){
     </div>`}
     <div class="card"><h2>最常答錯的題目</h2><p class="small muted" style="margin:0">至少 3 人次作答，依答錯率排序；並列出學生最常選的錯因。</p>
       ${hardQs.length ? hardQs.map(h => { const q = BY_ID[h.id], top = h.r.indexOf(Math.max(...h.r));
-        return `<div class="qrow"><div class="meta"><b>${h.id}</b><span class="rate">答錯率 ${h.rate}%</span><span>${h.a} 人次</span></div><div>${q.gen && window.VARY ? q.gen(VARY.mk(1)).stem + '<span class="small muted">（數字變形題，數字每次不同，這是其中一例）</span>' : q.stem}</div>${Math.max(...h.r) > 0 ? `<div class="small muted">最常選的錯因：${top === 3 ? "不知道錯在哪" : q.reasons[top]}</div>` : ""}</div>`; }).join("") : `<p class="muted">還沒有足夠的作答資料。</p>`}
+        return `<div class="qrow"><div class="meta"><b>${h.id}</b><span class="rate">答錯率 ${h.rate}%</span><span>${h.a} 人次</span></div><div>${q.gen && window.VARY ? q.gen(VARY.mk(1)).stem + '<span class="small muted">（數字變形題，數字每次不同，這是其中一例）</span>' : q.stem}</div>${Math.max(...h.r) > 0 ? `<div class="small muted">最常選的錯因：${top === 3 ? "不知道錯在哪" : top === 4 ? "計算錯誤" : q.reasons[top]}</div>` : ""}</div>`; }).join("") : `<p class="muted">還沒有足夠的作答資料。</p>`}
     </div>
   </div>`;
 }
@@ -348,7 +348,7 @@ function vRoute3(){
   const stRows = CORE3.map(t => { const n = active.filter(s => rtDoneT(s, t)).length, tried = active.filter(s => rtS(s, t).some(Boolean) || ((s.rt || {})[t] || {}).n).length;
     return `<div class="crow"><span>${t}　${esc(CONCEPTS[t])}</span><div class="bar"><i style="width:${active.length ? n / active.length * 100 : 0}%"></i></div><span class="num">${n}/${active.length}</span></div>`; }).join("");
   const qAgg = {};
-  for (const s of active) for (const [id, st] of Object.entries(s.qs || {})) { if (idRange(id) !== "3") continue; const g = qAgg[id] || (qAgg[id] = {a: 0, w: 0, r: [0, 0, 0, 0]}); g.a += st.a || 0; g.w += st.w || 0; (st.r || []).forEach((n, i) => g.r[i] += n || 0); }
+  for (const s of active) for (const [id, st] of Object.entries(s.qs || {})) { if (idRange(id) !== "3") continue; const g = qAgg[id] || (qAgg[id] = {a: 0, w: 0, r: [0, 0, 0, 0, 0]}); g.a += st.a || 0; g.w += st.w || 0; (st.r || []).forEach((n, i) => g.r[i] += n || 0); }
   const hardQs = Object.entries(qAgg).filter(([id, g]) => g.a >= 3 && BY_ID[id]).map(([id, g]) => ({id, ...g, rate: Math.round(g.w / g.a * 100)})).sort((a, b) => b.rate - a.rate).slice(0, 8);
   return `
   <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center">
@@ -369,7 +369,7 @@ function vRoute3(){
     <div class="card"><h2>各站通過人數</h2><p class="small muted" style="margin:0">分母是已經開始走路線的學生。</p>${stRows}</div>
     <div class="card"><h2>最常答錯的題目</h2><p class="small muted" style="margin:0">至少 3 人次作答，依答錯率排序。</p>
       ${hardQs.length ? hardQs.map(h => { const q = BY_ID[h.id], top = h.r.indexOf(Math.max(...h.r));
-        return `<div class="qrow"><div class="meta"><b>${h.id}</b><span class="rate">答錯率 ${h.rate}%</span><span>${h.a} 人次</span></div><div>${q.gen && window.VARY ? q.gen(VARY.mk(1)).stem + '<span class="small muted">（數字變形題，這是其中一例）</span>' : q.stem}</div>${Math.max(...h.r) > 0 ? `<div class="small muted">最常選的錯因：${top === 3 ? "不知道錯在哪" : q.reasons[top]}</div>` : ""}</div>`; }).join("") : `<p class="muted">還沒有足夠的作答資料。</p>`}</div>
+        return `<div class="qrow"><div class="meta"><b>${h.id}</b><span class="rate">答錯率 ${h.rate}%</span><span>${h.a} 人次</span></div><div>${q.gen && window.VARY ? q.gen(VARY.mk(1)).stem + '<span class="small muted">（數字變形題，這是其中一例）</span>' : q.stem}</div>${Math.max(...h.r) > 0 ? `<div class="small muted">最常選的錯因：${top === 3 ? "不知道錯在哪" : top === 4 ? "計算錯誤" : q.reasons[top]}</div>` : ""}</div>`; }).join("") : `<p class="muted">還沒有足夠的作答資料。</p>`}</div>
   </div>`;
 }
 
